@@ -29,6 +29,10 @@ It works similarly to vehicle motion cues on iPhone and aims to reduce motion si
 - **Display over other apps**: required to draw the overlay. The app asks you to grant it the first time.
 - **Notifications** (Android 13+): used for the ongoing notification while the cues are running.
 
+## Known limitations
+
+- **Some screens ignore taps while the cues are on.** Android marks taps that pass through another app's overlay as "obscured", and some apps reject those taps on purpose to protect against tap-hijacking. For example, the color, notification time, and repeat selectors in Google Calendar don't respond while the overlay is visible. If you need to use one of these screens, pause the cues with the Quick Settings tile, the widget, or the notification's Stop button.
+
 ## License
 
 This project is licensed under `GPL-3.0-only`.

@@ -18,8 +18,6 @@ import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
 import android.view.Gravity
-import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -106,40 +104,29 @@ class MotionCuesService : Service() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            // Android 12+ (API 31) only tags touches as "obscured" — which security-sensitive
-            // views reject — if the overlay window's alpha is above ~0.8. Setting it just below
-            // that threshold lets taps fall through to apps below. The slight dimming is barely
-            // noticeable in practice.
+            // Cover the whole screen, including behind the system bars and the display cutout,
+            // without asking the system to hide the bars. Hiding them from an overlay (immersive
+            // mode while another app has focus) interferes with taps in the app below.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                fitInsetsTypes = 0
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+            // Android 12+ (API 31) *blocks* touches passing through an untrusted overlay whose
+            // window alpha is above 0.8. Staying just below that threshold lets taps reach the
+            // app below. Note the touches are still flagged as obscured, so views that set
+            // filterTouchesWhenObscured will ignore them; a regular overlay can't avoid that.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 alpha = 0.79f
             }
         }
         windowManager.addView(view, params)
-
-        // Prefer the platform WindowInsetsController on API 30+ instead of the deprecated
-        // ViewCompat.getWindowInsetsController. For overlay windows we can obtain the
-        // controller from the attached view (platform API). If unavailable or on older
-        // devices, fall back to the deprecated FLAG_FULLSCREEN.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val controller = view.windowInsetsController
-            if (controller != null) {
-                controller.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
-                controller.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            } else {
-                @Suppress("DEPRECATION")
-                params.flags = params.flags or WindowManager.LayoutParams.FLAG_FULLSCREEN
-                windowManager.updateViewLayout(view, params)
-            }
-        } else {
-            @Suppress("DEPRECATION")
-            params.flags = params.flags or WindowManager.LayoutParams.FLAG_FULLSCREEN
-            windowManager.updateViewLayout(view, params)
-        }
-
         overlayView = view
     }
 
