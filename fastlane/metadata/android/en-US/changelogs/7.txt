@@ -1,0 +1,2 @@
+- The dots now also cover the status bar area at the top of the screen
+- Known limitation: some screens ignore taps while the cues are on, such as the color, notification time and repeat selectors in Google Calendar. Pause the cues from the Quick Settings tile, the widget or the notification to use them
